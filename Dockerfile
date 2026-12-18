@@ -2,14 +2,11 @@ FROM denoland/deno:alpine-2.5.6
 
 WORKDIR /app
 
-# Copy dependency files first for better layer caching
-COPY deno.jsonc deno.lock ./
-
-# Cache dependencies
-RUN deno cache main.ts
-
-# Copy the rest of the application
+# Copy all source files
 COPY . .
+
+# Cache dependencies (follows import graph from main.ts)
+RUN deno cache main.ts
 
 # Build client-side scripts (esbuild bundling)
 RUN deno task build
