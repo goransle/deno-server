@@ -2,7 +2,9 @@
   "tasks": {
     "build": "deno run -A bundle.ts",
     "dev": "deno task build && deno run -A --unstable-cron --watch main.ts",
-    "deploy": "deno task build && deno deploy"
+    "start": "deno run -A --unstable-cron main.ts",
+    "docker:build": "docker build -t deno-server .",
+    "docker:run": "docker run -p 8000:8000 --env-file .env deno-server"
   },
   "compilerOptions": {
     "jsx": "react",

@@ -2,7 +2,6 @@ import { config } from "https://deno.land/x/dotenv@v3.2.2/mod.ts";
 import { addRoute, getRoute } from "./router.ts";
 import { registerFerjetiderRoutes } from "./routes/ferjetider.ts";
 import { registerStatusRoutes } from "./routes/status.ts";
-import { registerEmojiRoutes } from "./routes/emojis.ts";
 import { registerMiscRoutes } from "./routes/misc.ts";
 import {
   appendVaryHeader,
@@ -22,7 +21,6 @@ try {
 
 registerFerjetiderRoutes();
 registerStatusRoutes();
-registerEmojiRoutes();
 registerMiscRoutes();
 
 for (const scriptObj of scripts) {

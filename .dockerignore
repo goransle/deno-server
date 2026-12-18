@@ -1,0 +1,14 @@
+.git
+.github
+.env
+/tmp
+*.log
+node_modules
+.opencode
+*_test.ts
+*_test.tsx
+GEOLOCATION_FEATURE.md
+IMPLEMENTATION_SUMMARY.md
+Dockerfile
+.dockerignore
+fly.toml
