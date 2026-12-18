@@ -1,10 +1,6 @@
 import { render } from "https://esm.sh/preact-render-to-string@6.5.12";
 import { addRoute } from "../router.ts";
-import {
-  ferryLines,
-  getFerryDistance,
-  places,
-} from "../ferryFetcher.ts";
+import { ferryLines, places } from "../ferryFetcher.ts";
 import { Ferjetider } from "../pages/ferjetider.tsx";
 import { Ferjeliste } from "../pages/ferjeliste.tsx";
 import {
@@ -14,15 +10,6 @@ import {
 } from "../utils/geo.ts";
 import { htmlResponse, jsonResponse } from "../utils/http.ts";
 import { parseCoordinates } from "../utils/html.ts";
-
-function hasNoRoute(directions: unknown): boolean {
-  if (!directions || typeof directions !== "object") {
-    return false;
-  }
-
-  const routes = (directions as { routes?: unknown }).routes;
-  return Array.isArray(routes) && routes.length === 0;
-}
 
 async function renderFerjetiderPage(
   req: Request,
@@ -120,51 +107,6 @@ export function registerFerjetiderRoutes() {
 
     return Response.redirect(destination, 302);
   });
-
-  addRoute(
-    "GET",
-    "/ferje-directions/:ferjenavn/:latlon",
-    async (_req, params) => {
-      const ferjenavn = params?.ferjenavn;
-      const latlon = params?.latlon;
-
-      if (!ferjenavn || !latlon || !places[ferjenavn]) {
-        return new Response(null, { status: 400 });
-      }
-
-      const [lonParamRaw, latParamRaw, ...extraCoordinates] = latlon.split(",");
-      const lonParam = lonParamRaw?.trim();
-      const latParam = latParamRaw?.trim();
-      const lon = Number(lonParam);
-      const lat = Number(latParam);
-      const hasValidCoordinatePair = extraCoordinates.length === 0 &&
-        lonParam !== undefined && latParam !== undefined &&
-        lonParam.length > 0 && latParam.length > 0 &&
-        Number.isFinite(lon) && Number.isFinite(lat) &&
-        lon >= -180 && lon <= 180 && lat >= -90 && lat <= 90;
-
-      if (!hasValidCoordinatePair) {
-        return new Response(null, { status: 400 });
-      }
-
-      const authKey = Deno.env.get("OPEN_ROUTE_KEY");
-      if (!authKey) {
-        return new Response(null, { status: 503 });
-      }
-
-      const normalizedLatLon = `${lon},${lat}`;
-      const directions = await getFerryDistance(ferjenavn, normalizedLatLon);
-      if (!directions) {
-        return new Response(null, { status: 502 });
-      }
-
-      if (hasNoRoute(directions)) {
-        return new Response(null, { status: 404 });
-      }
-
-      return jsonResponse(directions);
-    },
-  );
 
   addRoute("GET", "/api/ferry-config", () => {
     return jsonResponse({
