@@ -1,5 +1,4 @@
 import { getDailySteps, todayInTimeZone } from "../garmin.ts";
-import { isAuthorizedMcpRequest, mcpUnauthorizedResponse } from "../mcp.ts";
 import { addRoute } from "../router.ts";
 import { jsonResponse } from "../utils/http.ts";
 
@@ -16,10 +15,6 @@ function isValidDateString(value: string): boolean {
 
 export function registerGarminRoutes() {
   addRoute("GET", "/garmin/steps", async (req) => {
-    if (!isAuthorizedMcpRequest(req)) {
-      return mcpUnauthorizedResponse();
-    }
-
     const date = new URL(req.url).searchParams.get("date") ??
       todayInTimeZone(DEFAULT_TIME_ZONE);
     if (!isValidDateString(date)) {

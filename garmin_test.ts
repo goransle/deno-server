@@ -14,7 +14,6 @@ import {
 import { registerGarminRoutes } from "./routes/garmin.ts";
 import { getRoute } from "./router.ts";
 
-Deno.env.set("MCP_AUTH_TOKEN", "test-token-123");
 registerGarminRoutes();
 
 const TOKEN_URL =
@@ -338,12 +337,8 @@ Deno.test("todayInTimeZone: resolves the calendar date in the given zone", () =>
   assertEquals(todayInTimeZone("Europe/Oslo", now), "2026-12-20");
 });
 
-function stepsRequest(url: string, authorized = true): Request {
-  const headers: Record<string, string> = {};
-  if (authorized) {
-    headers["Authorization"] = "Bearer test-token-123";
-  }
-  return new Request(url, { headers });
+function stepsRequest(url: string): Request {
+  return new Request(url);
 }
 
 function stepsHandler(payload: unknown, status = 200) {
@@ -354,14 +349,17 @@ function stepsHandler(payload: unknown, status = 200) {
       : new Response(JSON.stringify(payload), { status });
 }
 
-Deno.test("GET /garmin/steps: unauthorized without a bearer token", async () => {
-  await withMockFetch(stepsHandler([]), async (calls) => {
-    const res = await getRoute(
-      stepsRequest("http://localhost:8000/garmin/steps", false),
-    );
-    assertEquals(res.status, 401);
-    assertEquals(calls.length, 0);
-  });
+Deno.test("GET /garmin/steps: allows unauthenticated requests", async () => {
+  await withMockFetch(
+    stepsHandler([{ calendarDate: "2026-12-19", totalSteps: 7 }]),
+    async () => {
+      const res = await getRoute(
+        stepsRequest("http://localhost:8000/garmin/steps?date=2026-12-19"),
+      );
+      assertEquals(res.status, 200);
+      assertEquals(await res.json(), { date: "2026-12-19", steps: 7 });
+    },
+  );
 });
 
 Deno.test("GET /garmin/steps: invalid date returns 400", async () => {
