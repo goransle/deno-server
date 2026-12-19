@@ -433,3 +433,70 @@ Deno.test("GET /garmin/steps: upstream failure returns 502", async () => {
     assertStringIncludes(body.error, "Garmin request failed: 500");
   });
 });
+
+Deno.test("GET /garmin/steps: entry without totalSteps returns 502", async () => {
+  await withMockFetch(
+    stepsHandler([{ calendarDate: "2026-12-19" }]),
+    async () => {
+      const res = await getRoute(
+        stepsRequest("http://localhost:8000/garmin/steps?date=2026-12-19"),
+      );
+      assertEquals(res.status, 502);
+      const body = await res.json();
+      assertStringIncludes(body.error, "missing totalSteps");
+    },
+  );
+});
+
+Deno.test("GET /garmin/steps: response uses the entry's actual calendarDate", async () => {
+  await withMockFetch(
+    stepsHandler([{ calendarDate: "2026-12-18", totalSteps: 99 }]),
+    async () => {
+      const res = await getRoute(
+        stepsRequest("http://localhost:8000/garmin/steps?date=2026-12-19"),
+      );
+      assertEquals(res.status, 200);
+      assertEquals(await res.json(), { date: "2026-12-18", steps: 99 });
+    },
+  );
+});
+
+Deno.test("getDailySteps: invalid dates are rejected before any request", async () => {
+  await withMockFetch(stepsHandler([]), async (calls) => {
+    await assertRejects(
+      () => getDailySteps("19-12-2026", "2026-12-19"),
+      Error,
+      'Invalid date "19-12-2026"',
+    );
+    await assertRejects(
+      () => getDailySteps("2026-12-19", "2026-12-19/../../other"),
+      Error,
+      "Invalid date",
+    );
+    assertEquals(calls.length, 0);
+  });
+});
+
+Deno.test("getGarminAccessToken: concurrent calls share one token request", async () => {
+  const token = fakeJwt(futureExp());
+  await withMockFetch(
+    async (call) => {
+      if (call.url === TOKEN_URL) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        return new Response(token, { status: 200 });
+      }
+      return new Response("{}", { status: 200 });
+    },
+    async (calls) => {
+      const [first, second, third] = await Promise.all([
+        getGarminAccessToken(),
+        getGarminAccessToken(),
+        getGarminAccessToken(),
+      ]);
+      assertEquals(first, token);
+      assertEquals(second, token);
+      assertEquals(third, token);
+      assertEquals(calls.length, 1);
+    },
+  );
+});

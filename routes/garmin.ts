@@ -1,17 +1,12 @@
-import { getDailySteps, todayInTimeZone } from "../garmin.ts";
+import {
+  getDailySteps,
+  isValidDateString,
+  todayInTimeZone,
+} from "../garmin.ts";
 import { addRoute } from "../router.ts";
 import { jsonResponse } from "../utils/http.ts";
 
 const DEFAULT_TIME_ZONE = "Europe/Oslo";
-
-function isValidDateString(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) &&
-    parsed.toISOString().slice(0, 10) === value;
-}
 
 export function registerGarminRoutes() {
   addRoute("GET", "/garmin/steps", async (req) => {
@@ -37,7 +32,10 @@ export function registerGarminRoutes() {
           "Unexpected Garmin steps response: missing totalSteps",
         );
       }
-      return jsonResponse({ date, steps: entry.totalSteps });
+      return jsonResponse({
+        date: entry.calendarDate ?? date,
+        steps: entry.totalSteps,
+      });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       return jsonResponse({ error: message }, 502);
