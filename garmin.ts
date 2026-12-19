@@ -118,3 +118,38 @@ export async function garminFetch(
     return text;
   }
 }
+
+export type GarminDailySteps = {
+  calendarDate?: string;
+  totalSteps?: number;
+  totalDistance?: number;
+  stepGoal?: number;
+};
+
+export async function getDailySteps(
+  startDate: string,
+  endDate: string,
+): Promise<GarminDailySteps[]> {
+  const payload = await garminFetch(
+    `/usersummary-service/stats/steps/daily/${startDate}/${endDate}`,
+  );
+  if (!Array.isArray(payload)) {
+    throw new Error("Unexpected Garmin steps response: expected an array");
+  }
+  return payload as GarminDailySteps[];
+}
+
+export function todayInTimeZone(
+  timeZone: string,
+  now: Date = new Date(),
+): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const value = (type: string) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+  return `${value("year")}-${value("month")}-${value("day")}`;
+}

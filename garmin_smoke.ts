@@ -11,7 +11,7 @@ import {
 // or put GARMIN_API_KEY in a local .env file (gitignored), then:
 //   deno run -A garmin_smoke.ts [path]
 // [path] is an optional API path from the Personal API Swagger docs,
-// e.g. deno run -A garmin_smoke.ts /your/endpoint/path
+// e.g. deno run -A garmin_smoke.ts /usersummary-service/stats/steps/daily/2026-12-19/2026-12-19
 // Never prints the API key or access token.
 
 try {
@@ -44,7 +44,10 @@ try {
     );
   } else {
     console.log(
-      "\nPass an API path as the first argument to test a data call.",
+      "\nPass an API path as the first argument to test a data call, e.g.:",
+    );
+    console.log(
+      "  deno run -A garmin_smoke.ts /usersummary-service/stats/steps/daily/2026-12-19/2026-12-19",
     );
   }
 } catch (error) {

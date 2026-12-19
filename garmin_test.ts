@@ -6,9 +6,16 @@ import {
 import {
   clearGarminTokenCache,
   garminFetch,
+  getDailySteps,
   getGarminAccessToken,
   parseJwtExpiryMs,
+  todayInTimeZone,
 } from "./garmin.ts";
+import { registerGarminRoutes } from "./routes/garmin.ts";
+import { getRoute } from "./router.ts";
+
+Deno.env.set("MCP_AUTH_TOKEN", "test-token-123");
+registerGarminRoutes();
 
 const TOKEN_URL =
   "https://personal.connectapi.garmin.com/personalapitoken-service/personal-api/personal-api-key/token";
@@ -164,15 +171,15 @@ Deno.test("garminFetch: sends Bearer token and parses JSON", async () => {
         }),
     async (calls) => {
       const result = await garminFetch(
-        "/wellness-api/rest/dailies",
-        new URLSearchParams({ uploadStartTimeInSeconds: "1760000000" }),
+        "/usersummary-service/v2/dailysummaries",
+        new URLSearchParams({ startDate: "2026-12-01", endDate: "2026-12-19" }),
       );
       assertEquals(result, { steps: 1234 });
       assertEquals(calls.length, 2);
       const dataCall = calls[1];
       assertEquals(
         dataCall.url,
-        `${API_BASE}/wellness-api/rest/dailies?uploadStartTimeInSeconds=1760000000`,
+        `${API_BASE}/usersummary-service/v2/dailysummaries?startDate=2026-12-01&endDate=2026-12-19`,
       );
       const headers = new Headers(dataCall.init?.headers);
       assertEquals(headers.get("Authorization"), `Bearer ${token}`);
@@ -281,4 +288,150 @@ Deno.test("error messages include upstream response bodies", async () => {
       assertStringIncludes(error.message, "detail: bad date range");
     },
   );
+});
+
+Deno.test("getDailySteps: calls the steps endpoint and returns the array", async () => {
+  const token = fakeJwt(futureExp());
+  const payload = [
+    {
+      calendarDate: "2026-12-19",
+      totalSteps: 1234,
+      totalDistance: 900,
+      stepGoal: 10000,
+    },
+  ];
+  await withMockFetch(
+    (call) =>
+      call.url === TOKEN_URL
+        ? new Response(token, { status: 200 })
+        : new Response(JSON.stringify(payload), { status: 200 }),
+    async (calls) => {
+      assertEquals(await getDailySteps("2026-12-19", "2026-12-19"), payload);
+      assertEquals(
+        calls[1].url,
+        `${API_BASE}/usersummary-service/stats/steps/daily/2026-12-19/2026-12-19`,
+      );
+    },
+  );
+});
+
+Deno.test("getDailySteps: non-array payload throws", async () => {
+  const token = fakeJwt(futureExp());
+  await withMockFetch(
+    (call) =>
+      call.url === TOKEN_URL
+        ? new Response(token, { status: 200 })
+        : new Response(JSON.stringify({ unexpected: true }), { status: 200 }),
+    async () => {
+      await assertRejects(
+        () => getDailySteps("2026-12-19", "2026-12-19"),
+        Error,
+        "expected an array",
+      );
+    },
+  );
+});
+
+Deno.test("todayInTimeZone: resolves the calendar date in the given zone", () => {
+  const now = new Date("2026-12-19T23:30:00Z");
+  assertEquals(todayInTimeZone("UTC", now), "2026-12-19");
+  assertEquals(todayInTimeZone("Europe/Oslo", now), "2026-12-20");
+});
+
+function stepsRequest(url: string, authorized = true): Request {
+  const headers: Record<string, string> = {};
+  if (authorized) {
+    headers["Authorization"] = "Bearer test-token-123";
+  }
+  return new Request(url, { headers });
+}
+
+function stepsHandler(payload: unknown, status = 200) {
+  const token = fakeJwt(futureExp());
+  return (call: CapturedCall): Response =>
+    call.url === TOKEN_URL
+      ? new Response(token, { status: 200 })
+      : new Response(JSON.stringify(payload), { status });
+}
+
+Deno.test("GET /garmin/steps: unauthorized without a bearer token", async () => {
+  await withMockFetch(stepsHandler([]), async (calls) => {
+    const res = await getRoute(
+      stepsRequest("http://localhost:8000/garmin/steps", false),
+    );
+    assertEquals(res.status, 401);
+    assertEquals(calls.length, 0);
+  });
+});
+
+Deno.test("GET /garmin/steps: invalid date returns 400", async () => {
+  await withMockFetch(stepsHandler([]), async (calls) => {
+    for (const date of ["not-a-date", "2026-13-01", "2026-02-30"]) {
+      const res = await getRoute(
+        stepsRequest(`http://localhost:8000/garmin/steps?date=${date}`),
+      );
+      assertEquals(res.status, 400);
+    }
+    assertEquals(calls.length, 0);
+  });
+});
+
+Deno.test("GET /garmin/steps: returns the step count for a date", async () => {
+  await withMockFetch(
+    stepsHandler([
+      {
+        calendarDate: "2026-12-19",
+        totalSteps: 1234,
+        totalDistance: 900,
+        stepGoal: 10000,
+      },
+    ]),
+    async (calls) => {
+      const res = await getRoute(
+        stepsRequest("http://localhost:8000/garmin/steps?date=2026-12-19"),
+      );
+      assertEquals(res.status, 200);
+      assertEquals(await res.json(), { date: "2026-12-19", steps: 1234 });
+      assertEquals(
+        calls[1].url,
+        `${API_BASE}/usersummary-service/stats/steps/daily/2026-12-19/2026-12-19`,
+      );
+    },
+  );
+});
+
+Deno.test("GET /garmin/steps: defaults to today in Europe/Oslo", async () => {
+  const today = todayInTimeZone("Europe/Oslo");
+  await withMockFetch(
+    stepsHandler([{ calendarDate: today, totalSteps: 42 }]),
+    async (calls) => {
+      const res = await getRoute(
+        stepsRequest("http://localhost:8000/garmin/steps"),
+      );
+      assertEquals(res.status, 200);
+      assertEquals(await res.json(), { date: today, steps: 42 });
+      assertStringIncludes(calls[1].url, `/steps/daily/${today}/${today}`);
+    },
+  );
+});
+
+Deno.test("GET /garmin/steps: no data for the date returns 404", async () => {
+  await withMockFetch(stepsHandler([]), async () => {
+    const res = await getRoute(
+      stepsRequest("http://localhost:8000/garmin/steps?date=2026-12-19"),
+    );
+    assertEquals(res.status, 404);
+    assertEquals(await res.json(), { error: "No steps data for 2026-12-19" });
+  });
+});
+
+Deno.test("GET /garmin/steps: upstream failure returns 502", async () => {
+  await withMockFetch(stepsHandler({ detail: "broken" }, 500), async () => {
+    const res = await getRoute(
+      stepsRequest("http://localhost:8000/garmin/steps?date=2026-12-19"),
+    );
+    assertEquals(res.status, 502);
+    const body = await res.json();
+    assertStringIncludes(body.error, "Garmin request failed: 500");
+  });
 });

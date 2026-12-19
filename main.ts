@@ -3,6 +3,7 @@ import { addRoute, getRoute } from "./router.ts";
 import { registerFerjetiderRoutes } from "./routes/ferjetider.ts";
 import { registerStatusRoutes } from "./routes/status.ts";
 import { registerMiscRoutes } from "./routes/misc.ts";
+import { registerGarminRoutes } from "./routes/garmin.ts";
 import {
   appendVaryHeader,
   getAllowedCorsOrigin,
@@ -22,6 +23,7 @@ try {
 registerFerjetiderRoutes();
 registerStatusRoutes();
 registerMiscRoutes();
+registerGarminRoutes();
 
 for (const scriptObj of scripts) {
   const code = await Deno.readFile(`./dist/scripts/${scriptObj.name}.js`).catch(
