@@ -6,8 +6,9 @@ export function htmlResponse(html: string) {
   });
 }
 
-export function jsonResponse(payload: unknown) {
+export function jsonResponse(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), {
+    status,
     headers: {
       "Content-Type": "application/json; charset=UTF-8",
     },
