@@ -479,7 +479,7 @@
     "https://deno.land/x/importmap@0.2.1/_util.ts": "ada9a9618b537e6c0316c048a898352396c882b9f2de38aba18fd3f2950ede89",
     "https://deno.land/x/importmap@0.2.1/mod.ts": "ae3d1cd7eabd18c01a4960d57db471126b020f23b37ef14e1359bbb949227ade",
     "https://esm.sh/preact-render-to-string@6.5.12": "11291abf2ae480a2fdd4aa071b0bea4808264ae798f9601fb52132c67c3b2ff2",
-    "https://esm.sh/preact-render-to-string@6.5.12/denonext/preact-render-to-string.mjs": "2488f410238543bf8da33e1a06ec1118fb6e6f7c61eba9533ee810127f5377a1",
+    "https://esm.sh/preact-render-to-string@6.5.12/denonext/preact-render-to-string.mjs": "cc2bdc45e1f2995797b4f5bb774f89b41ee3ae51a3a7a734e7ce44d0e6b53450",
     "https://esm.sh/preact-render-to-string@v6.0.3": "8c4eb785a4121b8d1aec05150fae34c286a2e8e6f54d3fefff385d85e4371ea7",
     "https://esm.sh/preact@10.13.2": "5ebf0838bbc3c32fc6e78a4cd9dd672f2c36386d0595815d721a6b0941278488",
     "https://esm.sh/preact@10.25.3": "d48a3bbd0886efcbffffc795776928441dbe512c2868efde08dd94f59cb5a3aa",

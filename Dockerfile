@@ -6,9 +6,7 @@ WORKDIR /app
 COPY . .
 
 # Cache dependencies (follows import graph from main.ts)
-# --reload needed because esm.sh mutated module content without version bump,
-# causing lockfile integrity check failures
-RUN deno cache --reload main.ts
+RUN deno cache main.ts
 
 # Build client-side scripts (esbuild bundling)
 RUN deno task build
