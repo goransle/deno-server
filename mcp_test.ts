@@ -73,7 +73,7 @@ Deno.test("MCP: initialize returns server info and tools capability", async () =
   assertEquals(data.result.capabilities.tools, {});
 });
 
-Deno.test("MCP: tools/list returns 4 tools with object schemas", async () => {
+Deno.test("MCP: tools/list returns 9 tools with object schemas", async () => {
   const res = await getRoute(mcpRequest({
     jsonrpc: "2.0",
     id: 2,
@@ -81,7 +81,17 @@ Deno.test("MCP: tools/list returns 4 tools with object schemas", async () => {
   }));
   const data = await res.json();
   const names = data.result.tools.map((t: { name: string }) => t.name);
-  assertEquals(names, ["get_athlete", "get_activities", "get_activity", "get_wellness"]);
+  assertEquals(names, [
+    "get_athlete",
+    "get_activities",
+    "get_activity",
+    "get_wellness",
+    "garmin_get_activities",
+    "garmin_get_activity",
+    "garmin_get_dailies",
+    "garmin_get_sleep",
+    "garmin_get_hrv",
+  ]);
   for (const tool of data.result.tools) {
     assertEquals(tool.inputSchema.type, "object");
   }

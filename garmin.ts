@@ -76,7 +76,7 @@ export async function getGarminAccessToken(
   ) {
     return cachedToken.token;
   }
-  if (!forceRefresh && pendingToken !== null) {
+  if (pendingToken !== null) {
     return pendingToken;
   }
 
@@ -128,6 +128,10 @@ export async function garminFetch(
     );
   }
 
+  if (response.status === 204) {
+    return null;
+  }
+
   const text = await response.text();
   try {
     return JSON.parse(text);
@@ -152,15 +156,28 @@ export function isValidDateString(value: string): boolean {
     parsed.toISOString().slice(0, 10) === value;
 }
 
+function assertValidDate(value: string, label = "date"): void {
+  if (!isValidDateString(value)) {
+    throw new Error(`Invalid ${label} "${value}": expected YYYY-MM-DD`);
+  }
+}
+
+function assertValidRange(startDate: string, endDate: string): void {
+  if (startDate > endDate) {
+    throw new Error(
+      `Invalid date range: "${startDate}" is after "${endDate}"`,
+    );
+  }
+}
+
 export async function getDailySteps(
   startDate: string,
   endDate: string,
 ): Promise<GarminDailySteps[]> {
   for (const date of [startDate, endDate]) {
-    if (!isValidDateString(date)) {
-      throw new Error(`Invalid date "${date}": expected YYYY-MM-DD`);
-    }
+    assertValidDate(date);
   }
+  assertValidRange(startDate, endDate);
   const payload = await garminFetch(
     `/usersummary-service/stats/steps/daily/${startDate}/${endDate}`,
   );
@@ -168,6 +185,87 @@ export async function getDailySteps(
     throw new Error("Unexpected Garmin steps response: expected an array");
   }
   return payload as GarminDailySteps[];
+}
+
+export const GARMIN_TIME_ZONE = "Europe/Oslo";
+
+export function garminToday(): string {
+  return todayInTimeZone(GARMIN_TIME_ZONE);
+}
+
+export type GarminActivitySearch = {
+  startDate?: string;
+  endDate?: string;
+  limit?: number;
+};
+
+export async function searchActivities(
+  options: GarminActivitySearch = {},
+): Promise<unknown> {
+  const { startDate, endDate, limit = 20 } = options;
+  if (startDate !== undefined) {
+    assertValidDate(startDate, "startDate");
+  }
+  if (endDate !== undefined) {
+    assertValidDate(endDate, "endDate");
+  }
+  if (startDate !== undefined && endDate !== undefined) {
+    assertValidRange(startDate, endDate);
+  }
+  if (!Number.isInteger(limit) || limit <= 0) {
+    throw new Error(`Invalid limit "${limit}": expected a positive integer`);
+  }
+  const query = new URLSearchParams({ start: "0", limit: String(limit) });
+  if (startDate !== undefined) {
+    query.set("startDate", startDate);
+  }
+  if (endDate !== undefined) {
+    query.set("endDate", endDate);
+  }
+  return await garminFetch(
+    "/activitylist-service/activities/search/activities",
+    query,
+  );
+}
+
+export async function getActivity(activityId: string): Promise<unknown> {
+  if (!/^\d+$/.test(activityId) || Number(activityId) <= 0) {
+    throw new Error(
+      `Invalid activity id "${activityId}": expected a positive integer`,
+    );
+  }
+  return await garminFetch(`/activity-service/activity/${activityId}`);
+}
+
+export async function getDailySummaries(
+  startDate: string,
+  endDate: string,
+): Promise<unknown> {
+  assertValidDate(startDate, "startDate");
+  assertValidDate(endDate, "endDate");
+  assertValidRange(startDate, endDate);
+  return await garminFetch(
+    "/usersummary-service/v2/dailysummaries",
+    new URLSearchParams({ startDate, endDate }),
+  );
+}
+
+export async function getDailySleep(date: string): Promise<unknown> {
+  assertValidDate(date);
+  return await garminFetch(
+    "/sleep-service/sleep/dailySleep",
+    new URLSearchParams({ date }),
+  );
+}
+
+export async function getHrvSummaries(
+  startDate: string,
+  endDate: string,
+): Promise<unknown> {
+  assertValidDate(startDate, "startDate");
+  assertValidDate(endDate, "endDate");
+  assertValidRange(startDate, endDate);
+  return await garminFetch(`/hrv-service/hrv/daily/${startDate}/${endDate}`);
 }
 
 export function todayInTimeZone(

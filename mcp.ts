@@ -1,3 +1,12 @@
+import {
+  garminToday,
+  getActivity,
+  getDailySleep,
+  getDailySummaries,
+  getHrvSummaries,
+  searchActivities,
+} from "./garmin.ts";
+
 const INTERVALS_API_BASE = "https://intervals.icu/api/v1";
 const MCP_PROTOCOL_VERSION = "2025-03-26";
 
@@ -231,6 +240,127 @@ const tools: ToolDefinition[] = [
         { param: "newest", query: "newest" },
       ]);
       return intervalsFetch("/athlete/me/wellness", query);
+    },
+  },
+  {
+    name: "garmin_get_activities",
+    description:
+      "List activities from Garmin Connect (Personal API) for the configured user, newest first. Defaults to the last 30 days; optionally filter by oldest/newest date (YYYY-MM-DD) and limit the number of results. Distinct from get_activities, which reads intervals.icu",
+    inputSchema: {
+      type: "object",
+      properties: {
+        oldest: {
+          type: "string",
+          description: "Only include activities on or after this date (YYYY-MM-DD)",
+        },
+        newest: {
+          type: "string",
+          description: "Only include activities on or before this date (YYYY-MM-DD)",
+        },
+        limit: {
+          type: "string",
+          description: "Maximum number of activities to return (default 20)",
+        },
+      },
+    },
+    handler: (params) => {
+      const oldest = expectString(params, "oldest") ?? defaultOldestDate();
+      const newest = expectString(params, "newest");
+      const limitRaw = expectString(params, "limit");
+      let limit: number | undefined;
+      if (limitRaw !== undefined) {
+        if (!/^\d+$/.test(limitRaw) || Number(limitRaw) <= 0) {
+          throw new Error('Parameter "limit" must be a positive integer');
+        }
+        limit = Number(limitRaw);
+      }
+      return searchActivities({ startDate: oldest, endDate: newest, limit });
+    },
+  },
+  {
+    name: "garmin_get_activity",
+    description:
+      "Fetch a single activity's summary, metadata, measurements and split information from Garmin Connect (Personal API) by its Garmin activity id. Distinct from get_activity, which reads intervals.icu",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: {
+          type: "string",
+          description: "The Garmin activity id (positive integer)",
+        },
+      },
+      required: ["id"],
+    },
+    handler: (params) => {
+      const id = expectString(params, "id");
+      if (!id) {
+        throw new Error('Parameter "id" is required');
+      }
+      return getActivity(id);
+    },
+  },
+  {
+    name: "garmin_get_dailies",
+    description:
+      "Fetch daily summaries from Garmin Connect (Personal API): steps, calories, heart rate, stress, Body Battery, hydration and more. Defaults to the last 30 days; optionally filter by oldest/newest date (YYYY-MM-DD, maximum range 1 year). Distinct from get_wellness, which reads intervals.icu",
+    inputSchema: {
+      type: "object",
+      properties: {
+        oldest: {
+          type: "string",
+          description: "Only include entries on or after this date (YYYY-MM-DD)",
+        },
+        newest: {
+          type: "string",
+          description: "Only include entries on or before this date (YYYY-MM-DD)",
+        },
+      },
+    },
+    handler: (params) => {
+      const oldest = expectString(params, "oldest") ?? defaultOldestDate();
+      const newest = expectString(params, "newest") ?? garminToday();
+      return getDailySummaries(oldest, newest);
+    },
+  },
+  {
+    name: "garmin_get_sleep",
+    description:
+      "Fetch detailed sleep data for a single calendar date from Garmin Connect (Personal API), including sleep stages and scores. Defaults to today (Europe/Oslo); optionally pass date (YYYY-MM-DD). Returns null when Garmin has no data for the date",
+    inputSchema: {
+      type: "object",
+      properties: {
+        date: {
+          type: "string",
+          description: "The calendar date to fetch sleep for (YYYY-MM-DD, default today)",
+        },
+      },
+    },
+    handler: (params) => {
+      const date = expectString(params, "date") ?? garminToday();
+      return getDailySleep(date);
+    },
+  },
+  {
+    name: "garmin_get_hrv",
+    description:
+      "Fetch daily heart rate variability (HRV) summaries from Garmin Connect (Personal API) for a date range. Defaults to the last 30 days; optionally filter by oldest/newest date (YYYY-MM-DD). Returns null when Garmin has no data for the range",
+    inputSchema: {
+      type: "object",
+      properties: {
+        oldest: {
+          type: "string",
+          description: "Only include entries on or after this date (YYYY-MM-DD)",
+        },
+        newest: {
+          type: "string",
+          description: "Only include entries on or before this date (YYYY-MM-DD)",
+        },
+      },
+    },
+    handler: (params) => {
+      const oldest = expectString(params, "oldest") ?? defaultOldestDate();
+      const newest = expectString(params, "newest") ?? garminToday();
+      return getHrvSummaries(oldest, newest);
     },
   },
 ];
