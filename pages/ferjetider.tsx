@@ -34,8 +34,6 @@ export function formatTimestamp(timestamp: string) {
   );
 }
 
-
-
 type FerryTrip = {
   startTime: string;
   scheduledTime?: string;

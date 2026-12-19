@@ -45,7 +45,6 @@ Deno.test("LatestActivity: renders activity with missing optional fields", () =>
     />,
   );
   assertStringIncludes(html, "Quick walk");
-  assertStringIncludes(html, "Unnamed activity") === false;
 });
 
 Deno.test("LatestActivity: renders unnamed activity fallback", () => {

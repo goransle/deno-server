@@ -14,7 +14,7 @@ export function ensureStandardsModeStatusHtml(fileContent: string): string {
 
   const statusMessagesDocumentHead = '<head><meta charset="UTF-8" /><style>html,body{background:transparent;color-scheme:dark;}</style></head>';
 
-  return `<!DOCTYPE html><html lang=\"en\">${statusMessagesDocumentHead}<body>${fileContent}</body></html>`;
+  return `<!DOCTYPE html><html lang="en">${statusMessagesDocumentHead}<body>${fileContent}</body></html>`;
 }
 
 export function decodePathnameSafely(pathname: string): string | null {

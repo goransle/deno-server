@@ -64,9 +64,13 @@ export function getAllowedCorsOrigin(originHeader: string | null) {
     "ferjetider.goransle.no",
     "www.goransle.no",
     "deno.dev",
+    "deno-server.fly.dev",
   ]);
 
-  if (allowedHostnames.has(hostname) || hostname.endsWith(".deno.dev")) {
+  if (
+    allowedHostnames.has(hostname) || hostname.endsWith(".deno.dev") ||
+    hostname.endsWith(".fly.dev")
+  ) {
     return originUrl.origin;
   }
 

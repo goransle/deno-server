@@ -24,7 +24,8 @@ export function addRoute(
 }
 
 export async function getRoute(req: Request) {
-  for (const route of routes[req.method]) {
+  const methodRoutes = routes[req.method] ?? [];
+  for (const route of methodRoutes) {
     if (route.pattern.test(req.url)) {
       const params = route.pattern.exec(req.url)?.pathname.groups;
 
