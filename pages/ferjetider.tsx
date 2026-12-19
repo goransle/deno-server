@@ -1,4 +1,4 @@
-import { h } from "https://esm.sh/preact@10.25.3";
+import { h } from "npm:preact@10.25.3";
 
 import { fetchFerriesCached, places } from "../ferryFetcher.ts";
 import type { Driftsmelding } from "../ferryFetcher.ts";

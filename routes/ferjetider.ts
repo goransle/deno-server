@@ -1,4 +1,4 @@
-import { render } from "https://esm.sh/preact-render-to-string@6.5.12";
+import { render } from "npm:preact-render-to-string@6.5.12";
 import { addRoute } from "../router.ts";
 import { ferryLines, places } from "../ferryFetcher.ts";
 import { Ferjetider } from "../pages/ferjetider.tsx";

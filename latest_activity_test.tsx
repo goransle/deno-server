@@ -1,5 +1,5 @@
-import { h } from "https://esm.sh/preact@10.25.3";
-import { render } from "https://esm.sh/preact-render-to-string@6.5.12";
+import { h } from "npm:preact@10.25.3";
+import { render } from "npm:preact-render-to-string@6.5.12";
 import { assertStringIncludes } from "https://deno.land/std@0.213.0/testing/asserts.ts";
 import { LatestActivity } from "./pages/latest-activity.tsx";
 
