@@ -645,3 +645,66 @@ Deno.test("garmin_get_hrv: queries the range endpoint and handles no data", asyn
     },
   );
 });
+
+Deno.test("garmin_get_dailies: inverted range returns a tool error before any request", async () => {
+  await withMockFetch(stepsHandler({}), async (calls) => {
+    const result = await callTool("garmin_get_dailies", {
+      oldest: "2026-12-19",
+      newest: "2026-12-01",
+    });
+    assertEquals(result.ok, false);
+    if (!result.ok) {
+      assertStringIncludes(result.message, "Invalid date range");
+    }
+    assertEquals(calls.length, 0);
+  });
+});
+
+Deno.test("garmin_get_dailies: newest alone can invert the default range", async () => {
+  await withMockFetch(stepsHandler({}), async (calls) => {
+    const result = await callTool("garmin_get_dailies", {
+      newest: "2000-01-01",
+    });
+    assertEquals(result.ok, false);
+    if (!result.ok) {
+      assertStringIncludes(result.message, "Invalid date range");
+    }
+    assertEquals(calls.length, 0);
+  });
+});
+
+Deno.test("garmin_get_activities: inverted range returns a tool error", async () => {
+  await withMockFetch(stepsHandler([]), async (calls) => {
+    const result = await callTool("garmin_get_activities", {
+      oldest: "2026-12-19",
+      newest: "2026-12-01",
+    });
+    assertEquals(result.ok, false);
+    if (!result.ok) {
+      assertStringIncludes(result.message, "Invalid date range");
+    }
+    assertEquals(calls.length, 0);
+  });
+});
+
+Deno.test("getGarminAccessToken: concurrent forced refreshes share one request", async () => {
+  const token = fakeJwt(futureExp());
+  await withMockFetch(
+    async (call) => {
+      if (call.url === TOKEN_URL) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        return new Response(token, { status: 200 });
+      }
+      return new Response("{}", { status: 200 });
+    },
+    async (calls) => {
+      const [first, second] = await Promise.all([
+        getGarminAccessToken(true),
+        getGarminAccessToken(true),
+      ]);
+      assertEquals(first, token);
+      assertEquals(second, token);
+      assertEquals(calls.length, 1);
+    },
+  );
+});

@@ -76,7 +76,7 @@ export async function getGarminAccessToken(
   ) {
     return cachedToken.token;
   }
-  if (!forceRefresh && pendingToken !== null) {
+  if (pendingToken !== null) {
     return pendingToken;
   }
 
@@ -162,6 +162,14 @@ function assertValidDate(value: string, label = "date"): void {
   }
 }
 
+function assertValidRange(startDate: string, endDate: string): void {
+  if (startDate > endDate) {
+    throw new Error(
+      `Invalid date range: "${startDate}" is after "${endDate}"`,
+    );
+  }
+}
+
 export async function getDailySteps(
   startDate: string,
   endDate: string,
@@ -169,6 +177,7 @@ export async function getDailySteps(
   for (const date of [startDate, endDate]) {
     assertValidDate(date);
   }
+  assertValidRange(startDate, endDate);
   const payload = await garminFetch(
     `/usersummary-service/stats/steps/daily/${startDate}/${endDate}`,
   );
@@ -199,6 +208,9 @@ export async function searchActivities(
   }
   if (endDate !== undefined) {
     assertValidDate(endDate, "endDate");
+  }
+  if (startDate !== undefined && endDate !== undefined) {
+    assertValidRange(startDate, endDate);
   }
   if (!Number.isInteger(limit) || limit <= 0) {
     throw new Error(`Invalid limit "${limit}": expected a positive integer`);
@@ -231,6 +243,7 @@ export async function getDailySummaries(
 ): Promise<unknown> {
   assertValidDate(startDate, "startDate");
   assertValidDate(endDate, "endDate");
+  assertValidRange(startDate, endDate);
   return await garminFetch(
     "/usersummary-service/v2/dailysummaries",
     new URLSearchParams({ startDate, endDate }),
@@ -251,6 +264,7 @@ export async function getHrvSummaries(
 ): Promise<unknown> {
   assertValidDate(startDate, "startDate");
   assertValidDate(endDate, "endDate");
+  assertValidRange(startDate, endDate);
   return await garminFetch(`/hrv-service/hrv/daily/${startDate}/${endDate}`);
 }
 

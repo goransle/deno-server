@@ -325,7 +325,7 @@ const tools: ToolDefinition[] = [
   {
     name: "garmin_get_sleep",
     description:
-      "Fetch detailed sleep data for a single calendar date from Garmin Connect (Personal API), including sleep stages and scores. Defaults to today (Europe/Oslo); optionally pass date (YYYY-MM-DD)",
+      "Fetch detailed sleep data for a single calendar date from Garmin Connect (Personal API), including sleep stages and scores. Defaults to today (Europe/Oslo); optionally pass date (YYYY-MM-DD). Returns null when Garmin has no data for the date",
     inputSchema: {
       type: "object",
       properties: {
