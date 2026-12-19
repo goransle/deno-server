@@ -1,17 +1,10 @@
-import {
-  getDailySteps,
-  isValidDateString,
-  todayInTimeZone,
-} from "../garmin.ts";
+import { garminToday, getDailySteps, isValidDateString } from "../garmin.ts";
 import { addRoute } from "../router.ts";
 import { jsonResponse } from "../utils/http.ts";
 
-const DEFAULT_TIME_ZONE = "Europe/Oslo";
-
 export function registerGarminRoutes() {
   addRoute("GET", "/garmin/steps", async (req) => {
-    const date = new URL(req.url).searchParams.get("date") ??
-      todayInTimeZone(DEFAULT_TIME_ZONE);
+    const date = new URL(req.url).searchParams.get("date") ?? garminToday();
     if (!isValidDateString(date)) {
       return jsonResponse(
         { error: 'Parameter "date" must be a valid date (YYYY-MM-DD)' },

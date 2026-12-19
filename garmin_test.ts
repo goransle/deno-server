@@ -6,11 +6,13 @@ import {
 import {
   clearGarminTokenCache,
   garminFetch,
+  garminToday,
   getDailySteps,
   getGarminAccessToken,
   parseJwtExpiryMs,
   todayInTimeZone,
 } from "./garmin.ts";
+import { callTool } from "./mcp.ts";
 import { registerGarminRoutes } from "./routes/garmin.ts";
 import { getRoute } from "./router.ts";
 
@@ -497,6 +499,149 @@ Deno.test("getGarminAccessToken: concurrent calls share one token request", asyn
       assertEquals(second, token);
       assertEquals(third, token);
       assertEquals(calls.length, 1);
+    },
+  );
+});
+
+Deno.test("garminFetch: 204 no content returns null", async () => {
+  const token = fakeJwt(futureExp());
+  await withMockFetch(
+    (call) =>
+      call.url === TOKEN_URL
+        ? new Response(token, { status: 200 })
+        : new Response(null, { status: 204 }),
+    async () => {
+      assertEquals(
+        await garminFetch("/hrv-service/hrv/daily/2026-12-01/2026-12-19"),
+        null,
+      );
+    },
+  );
+});
+
+Deno.test("garmin_get_activities: defaults to last 30 days and limit 20", async () => {
+  await withMockFetch(stepsHandler([]), async (calls) => {
+    const result = await callTool("garmin_get_activities", {});
+    assertEquals(result.ok, true);
+    const url = new URL(calls[1].url);
+    assertEquals(
+      url.pathname,
+      "/activitylist-service/activities/search/activities",
+    );
+    assertEquals(url.searchParams.get("start"), "0");
+    assertEquals(url.searchParams.get("limit"), "20");
+    const expected = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+      .toISOString().slice(0, 10);
+    assertEquals(url.searchParams.get("startDate"), expected);
+    assertEquals(url.searchParams.get("endDate"), null);
+  });
+});
+
+Deno.test("garmin_get_activities: explicit range and limit", async () => {
+  await withMockFetch(stepsHandler([]), async (calls) => {
+    const result = await callTool("garmin_get_activities", {
+      oldest: "2026-12-01",
+      newest: "2026-12-19",
+      limit: "5",
+    });
+    assertEquals(result.ok, true);
+    const url = new URL(calls[1].url);
+    assertEquals(url.searchParams.get("startDate"), "2026-12-01");
+    assertEquals(url.searchParams.get("endDate"), "2026-12-19");
+    assertEquals(url.searchParams.get("limit"), "5");
+  });
+});
+
+Deno.test("garmin_get_activities: invalid limit returns a tool error", async () => {
+  await withMockFetch(stepsHandler([]), async (calls) => {
+    const result = await callTool("garmin_get_activities", { limit: "abc" });
+    assertEquals(result.ok, false);
+    if (!result.ok) {
+      assertStringIncludes(result.message, "positive integer");
+    }
+    assertEquals(calls.length, 0);
+  });
+});
+
+Deno.test("garmin_get_activity: fetches by id and rejects invalid ids", async () => {
+  await withMockFetch(stepsHandler({ activityId: 123 }), async (calls) => {
+    const ok = await callTool("garmin_get_activity", { id: "123" });
+    assertEquals(ok.ok, true);
+    assertEquals(calls[1].url, `${API_BASE}/activity-service/activity/123`);
+    const bad = await callTool("garmin_get_activity", { id: "../123" });
+    assertEquals(bad.ok, false);
+    if (!bad.ok) {
+      assertStringIncludes(bad.message, "positive integer");
+    }
+    assertEquals(calls.length, 2);
+  });
+});
+
+Deno.test("garmin_get_dailies: queries summaries with explicit range", async () => {
+  await withMockFetch(stepsHandler({}), async (calls) => {
+    const result = await callTool("garmin_get_dailies", {
+      oldest: "2026-12-01",
+      newest: "2026-12-19",
+    });
+    assertEquals(result.ok, true);
+    const url = new URL(calls[1].url);
+    assertEquals(url.pathname, "/usersummary-service/v2/dailysummaries");
+    assertEquals(url.searchParams.get("startDate"), "2026-12-01");
+    assertEquals(url.searchParams.get("endDate"), "2026-12-19");
+  });
+});
+
+Deno.test("garmin_get_dailies: defaults newest to today", async () => {
+  await withMockFetch(stepsHandler({}), async (calls) => {
+    const result = await callTool("garmin_get_dailies", {});
+    assertEquals(result.ok, true);
+    const url = new URL(calls[1].url);
+    assertEquals(url.searchParams.get("endDate"), garminToday());
+  });
+});
+
+Deno.test("garmin_get_sleep: fetches a single date and validates input", async () => {
+  await withMockFetch(stepsHandler({}), async (calls) => {
+    const ok = await callTool("garmin_get_sleep", { date: "2026-12-19" });
+    assertEquals(ok.ok, true);
+    const url = new URL(calls[1].url);
+    assertEquals(url.pathname, "/sleep-service/sleep/dailySleep");
+    assertEquals(url.searchParams.get("date"), "2026-12-19");
+    const bad = await callTool("garmin_get_sleep", { date: "2026-13-01" });
+    assertEquals(bad.ok, false);
+    assertEquals(calls.length, 2);
+  });
+});
+
+Deno.test("garmin_get_sleep: defaults to today", async () => {
+  await withMockFetch(stepsHandler({}), async (calls) => {
+    const result = await callTool("garmin_get_sleep", {});
+    assertEquals(result.ok, true);
+    const url = new URL(calls[1].url);
+    assertEquals(url.searchParams.get("date"), garminToday());
+  });
+});
+
+Deno.test("garmin_get_hrv: queries the range endpoint and handles no data", async () => {
+  const token = fakeJwt(futureExp());
+  await withMockFetch(
+    (call) =>
+      call.url === TOKEN_URL
+        ? new Response(token, { status: 200 })
+        : new Response(null, { status: 204 }),
+    async (calls) => {
+      const result = await callTool("garmin_get_hrv", {
+        oldest: "2026-12-01",
+        newest: "2026-12-19",
+      });
+      assertEquals(result.ok, true);
+      assertEquals(
+        calls[1].url,
+        `${API_BASE}/hrv-service/hrv/daily/2026-12-01/2026-12-19`,
+      );
+      if (result.ok) {
+        assertEquals(result.payload, null);
+      }
     },
   );
 });
