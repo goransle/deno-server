@@ -1,6 +1,6 @@
 import { render } from "npm:preact-render-to-string@6.5.12";
 import { addRoute } from "../router.ts";
-import { ferryLines, places } from "../ferryFetcher.ts";
+import { fetchFerriesCached, ferryLines, places } from "../ferryFetcher.ts";
 import { Ferjetider } from "../pages/ferjetider.tsx";
 import { Ferjeliste } from "../pages/ferjeliste.tsx";
 import {
@@ -27,11 +27,17 @@ async function renderFerjetiderPage(
   }
 
   const resolvedRoute = resolveRoute(route?.from, route?.to);
+  const ferryData = await fetchFerriesCached(resolvedRoute).catch(() => ({
+    ferries: [],
+    driftsmeldinger: [],
+  }));
 
   const page = `<!DOCTYPE html>${
     render(
-      await Ferjetider({
+      Ferjetider({
         ...resolvedRoute,
+        ferries: ferryData.ferries ?? [],
+        driftsmeldinger: ferryData.driftsmeldinger,
         ...coordinates,
       }),
     )

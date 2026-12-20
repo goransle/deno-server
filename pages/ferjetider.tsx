@@ -1,13 +1,15 @@
 import { h } from "npm:preact@10.25.3";
 
-import { fetchFerriesCached, places } from "../ferryFetcher.ts";
+import { places } from "../ferryFetcher.ts";
 import type { Driftsmelding } from "../ferryFetcher.ts";
 import { Ferjeliste } from "./ferjeliste.tsx";
-import { formatCountdown, hasCoordinates, resolveRoute } from "../utils/geo.ts";
+import { formatCountdown, hasCoordinates } from "../utils/geo.ts";
 
 export type FerjetiderProps = {
-  from?: string;
-  to?: string;
+  from: string;
+  to: string;
+  ferries: FerryTrip[];
+  driftsmeldinger: Driftsmelding[];
   userLat?: number;
   userLon?: number;
 };
@@ -222,18 +224,8 @@ export function FerrySection(props: FerrySectionProps) {
   );
 }
 
-export async function Ferjetider(props: FerjetiderProps) {
-  const route = resolveRoute(props.from, props.to);
-  const ferryData = {
-    ...route,
-    ...(await fetchFerriesCached(route).catch(() => ({
-      ferries: [],
-      driftsmeldinger: [],
-    }))),
-  };
-
-  const ferries: FerryTrip[] = ferryData.ferries ?? [];
-  const driftsmeldinger = ferryData.driftsmeldinger ?? [];
+export function Ferjetider(props: FerjetiderProps) {
+  const { from, to, ferries, driftsmeldinger } = props;
   const hasUserLocation = hasUserCoordinates(props.userLat, props.userLon);
 
   return (
@@ -676,7 +668,7 @@ body > aside > ul {
         <section className="status-message" hidden>
           <iframe
             className="status-frame"
-            src={`/status-messages/${ferryData.from}-${ferryData.to}.html`}
+            src={`/status-messages/${from}-${to}.html`}
             title="Route-specific status messages"
             sandbox=""
           />
@@ -687,7 +679,7 @@ body > aside > ul {
             <form className="route-picker" method="get" action="/ferjetider">
               <label>
                 From
-                <select name="from" value={ferryData.from}>
+                <select name="from" value={from}>
                   {Object.entries(places).map(([key, place]) => (
                     <option key={key} value={key}>{place.name}</option>
                   ))}
@@ -695,7 +687,7 @@ body > aside > ul {
               </label>
               <label>
                 To
-                <select name="to" value={ferryData.to}>
+                <select name="to" value={to}>
                   {Object.entries(places).map(([key, place]) => (
                     <option key={key} value={key}>{place.name}</option>
                   ))}
@@ -727,8 +719,8 @@ body > aside > ul {
           </section>
 
           <FerrySection
-            from={ferryData.from}
-            to={ferryData.to}
+            from={from}
+            to={to}
             ferries={ferries}
             driftsmeldinger={driftsmeldinger}
             userLat={props.userLat}
@@ -737,15 +729,15 @@ body > aside > ul {
           <section id="action-links">
             <a
               href={getRouteHref(
-                ferryData.to,
-                ferryData.from,
+                to,
+                from,
                 props.userLat,
                 props.userLon,
               )}
             >
               Swap places
             </a>
-            <a href={getLink(ferryData.from, ferryData.to)}>Open in Entur</a>
+            <a href={getLink(from, to)}>Open in Entur</a>
           </section>
         </main>
         <aside>
