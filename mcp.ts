@@ -1,13 +1,17 @@
 import {
-  garminToday,
   getActivity,
   getDailySleep,
   getDailySummaries,
   getHrvSummaries,
   searchActivities,
 } from "./garmin.ts";
+import {
+  getActivities,
+  getActivity as getIntervalsActivity,
+  getAthlete,
+  getWellness,
+} from "./intervalsIcu.ts";
 
-const INTERVALS_API_BASE = "https://intervals.icu/api/v1";
 const MCP_PROTOCOL_VERSION = "2025-03-26";
 
 type JsonRpcId = string | number | null;
@@ -50,14 +54,6 @@ function jsonRpcError(
   return { jsonrpc: "2.0", id, error: { code, message, data } };
 }
 
-function getIntervalsApiKey(): string | null {
-  const apiKey = Deno.env.get("INTERVALS_API_KEY");
-  if (!apiKey) {
-    return null;
-  }
-  return apiKey;
-}
-
 function expectString(
   params: Record<string, unknown>,
   name: string,
@@ -70,61 +66,6 @@ function expectString(
     throw new Error(`Parameter "${name}" must be a string`);
   }
   return value;
-}
-
-function defaultOldestDate(): string {
-  const date = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-  return date.toISOString().slice(0, 10);
-}
-
-function buildQuery(
-  params: Record<string, unknown>,
-  entries: { param: string; query: string }[],
-): URLSearchParams {
-  const searchParams = new URLSearchParams();
-  for (const { param, query } of entries) {
-    const value = expectString(params, param);
-    if (value !== undefined) {
-      searchParams.set(query, value);
-    }
-  }
-  return searchParams;
-}
-
-async function intervalsFetch(
-  path: string,
-  query: URLSearchParams = new URLSearchParams(),
-): Promise<unknown> {
-  const apiKey = getIntervalsApiKey();
-  if (!apiKey) {
-    throw new Error("Missing INTERVALS_API_KEY environment variable");
-  }
-
-  const authorization = `Basic ${btoa(`API_KEY:${apiKey}`)}`;
-  const queryString = query ? `?${query.toString()}` : "";
-  const url = `${INTERVALS_API_BASE}${path}${queryString}`;
-  const response = await fetch(url, {
-    headers: {
-      "Authorization": authorization,
-      "Accept": "application/json",
-    },
-  });
-
-  if (!response.ok) {
-    const body = await response.text().catch(() => "");
-    throw new Error(
-      `intervals.icu request failed: ${response.status} ${response.statusText}${
-        body ? `: ${body.slice(0, 500)}` : ""
-      }`,
-    );
-  }
-
-  const text = await response.text();
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
 }
 
 function textContent(payload: unknown) {
@@ -157,7 +98,7 @@ const tools: ToolDefinition[] = [
     description:
       "Fetch the intervals.icu athlete profile for the configured athlete",
     inputSchema: { type: "object", properties: {} },
-    handler: () => intervalsFetch("/athlete/me"),
+    handler: () => getAthlete(),
   },
   {
     name: "get_activities",
@@ -180,17 +121,12 @@ const tools: ToolDefinition[] = [
         },
       },
     },
-    handler: (params) => {
-      const query = buildQuery(params, [
-        { param: "oldest", query: "oldest" },
-        { param: "newest", query: "newest" },
-        { param: "fields", query: "fields" },
-      ]);
-      if (!query.has("oldest")) {
-        query.set("oldest", defaultOldestDate());
-      }
-      return intervalsFetch("/athlete/me/activities", query);
-    },
+    handler: (params) =>
+      getActivities({
+        oldest: expectString(params, "oldest"),
+        newest: expectString(params, "newest"),
+        fields: expectString(params, "fields"),
+      }),
   },
   {
     name: "get_activity",
@@ -211,10 +147,7 @@ const tools: ToolDefinition[] = [
       if (!id) {
         throw new Error('Parameter "id" is required');
       }
-      if (!/^\d+$/.test(id)) {
-        throw new Error('Parameter "id" must be a numeric activity id');
-      }
-      return intervalsFetch(`/activity/${id}`);
+      return getIntervalsActivity(id);
     },
   },
   {
@@ -234,13 +167,11 @@ const tools: ToolDefinition[] = [
         },
       },
     },
-    handler: (params) => {
-      const query = buildQuery(params, [
-        { param: "oldest", query: "oldest" },
-        { param: "newest", query: "newest" },
-      ]);
-      return intervalsFetch("/athlete/me/wellness", query);
-    },
+    handler: (params) =>
+      getWellness({
+        oldest: expectString(params, "oldest"),
+        newest: expectString(params, "newest"),
+      }),
   },
   {
     name: "garmin_get_activities",
@@ -264,7 +195,7 @@ const tools: ToolDefinition[] = [
       },
     },
     handler: (params) => {
-      const oldest = expectString(params, "oldest") ?? defaultOldestDate();
+      const oldest = expectString(params, "oldest");
       const newest = expectString(params, "newest");
       const limitRaw = expectString(params, "limit");
       let limit: number | undefined;
@@ -317,8 +248,8 @@ const tools: ToolDefinition[] = [
       },
     },
     handler: (params) => {
-      const oldest = expectString(params, "oldest") ?? defaultOldestDate();
-      const newest = expectString(params, "newest") ?? garminToday();
+      const oldest = expectString(params, "oldest");
+      const newest = expectString(params, "newest");
       return getDailySummaries(oldest, newest);
     },
   },
@@ -336,7 +267,7 @@ const tools: ToolDefinition[] = [
       },
     },
     handler: (params) => {
-      const date = expectString(params, "date") ?? garminToday();
+      const date = expectString(params, "date");
       return getDailySleep(date);
     },
   },
@@ -358,8 +289,8 @@ const tools: ToolDefinition[] = [
       },
     },
     handler: (params) => {
-      const oldest = expectString(params, "oldest") ?? defaultOldestDate();
-      const newest = expectString(params, "newest") ?? garminToday();
+      const oldest = expectString(params, "oldest");
+      const newest = expectString(params, "newest");
       return getHrvSummaries(oldest, newest);
     },
   },

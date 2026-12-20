@@ -1,11 +1,11 @@
 import { render } from "npm:preact-render-to-string@6.5.12";
 import { addRoute } from "../router.ts";
 import {
-  callTool,
   handleMcpRequest,
   isAuthorizedMcpRequest,
   mcpUnauthorizedResponse,
 } from "../mcp.ts";
+import { getActivities } from "../intervalsIcu.ts";
 import { LatestActivity } from "../pages/latest-activity.tsx";
 import { htmlResponse } from "../utils/http.ts";
 
@@ -30,16 +30,13 @@ export function registerMiscRoutes() {
   });
 
   addRoute("GET", "/latest-activity", async () => {
-    const result = await callTool("get_activities", {});
-
     let activity: IntervalActivity | undefined;
     let error: string | undefined;
 
-    if (!result.ok) {
-      error = result.message;
-    } else {
-      const activities = Array.isArray(result.payload)
-        ? result.payload as IntervalActivity[]
+    try {
+      const payload = await getActivities();
+      const activities = Array.isArray(payload)
+        ? payload as IntervalActivity[]
         : undefined;
       if (!activities || activities.length === 0) {
         error = "No activities found.";
@@ -57,6 +54,8 @@ export function registerMiscRoutes() {
           totalElevationGain: latest.totalElevationGain,
         };
       }
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : String(cause);
     }
 
     const page = `<!DOCTYPE html>${
