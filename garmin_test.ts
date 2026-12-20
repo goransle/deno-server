@@ -530,8 +530,10 @@ Deno.test("garmin_get_activities: defaults to last 30 days and limit 20", async 
     );
     assertEquals(url.searchParams.get("start"), "0");
     assertEquals(url.searchParams.get("limit"), "20");
-    const expected = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
-      .toISOString().slice(0, 10);
+    const expected = todayInTimeZone(
+      "Europe/Oslo",
+      new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+    );
     assertEquals(url.searchParams.get("startDate"), expected);
     assertEquals(url.searchParams.get("endDate"), null);
   });
@@ -591,11 +593,16 @@ Deno.test("garmin_get_dailies: queries summaries with explicit range", async () 
   });
 });
 
-Deno.test("garmin_get_dailies: defaults newest to today", async () => {
+Deno.test("garmin_get_dailies: defaults both dates to the Oslo clock", async () => {
   await withMockFetch(stepsHandler({}), async (calls) => {
     const result = await callTool("garmin_get_dailies", {});
     assertEquals(result.ok, true);
     const url = new URL(calls[1].url);
+    const expectedOldest = todayInTimeZone(
+      "Europe/Oslo",
+      new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+    );
+    assertEquals(url.searchParams.get("startDate"), expectedOldest);
     assertEquals(url.searchParams.get("endDate"), garminToday());
   });
 });
@@ -644,6 +651,22 @@ Deno.test("garmin_get_hrv: queries the range endpoint and handles no data", asyn
       }
     },
   );
+});
+
+Deno.test("garmin_get_hrv: defaults both dates to the Oslo clock", async () => {
+  await withMockFetch(stepsHandler({}), async (calls) => {
+    const result = await callTool("garmin_get_hrv", {});
+    assertEquals(result.ok, true);
+    const expectedOldest = todayInTimeZone(
+      "Europe/Oslo",
+      new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+    );
+    const url = new URL(calls[1].url);
+    assertEquals(
+      url.pathname,
+      `/hrv-service/hrv/daily/${expectedOldest}/${garminToday()}`,
+    );
+  });
 });
 
 Deno.test("garmin_get_dailies: inverted range returns a tool error before any request", async () => {

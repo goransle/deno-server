@@ -8,7 +8,7 @@ import {
   appendVaryHeader,
   getAllowedCorsOrigin,
 } from "./utils/http.ts";
-import { Ferjetider } from "./pages/ferjetider.tsx";
+import { fetchFerriesCached } from "./ferryFetcher.ts";
 
 import scripts from "./scripts.json" with { type: "json" };
 
@@ -61,8 +61,8 @@ Deno.cron("FerryFetchJob", "0 * * * *", async () => {
   ];
 
   for (const [from, to] of ferries) {
-    await Ferjetider({ from, to });
-    await Ferjetider({ from: to, to: from });
+    await fetchFerriesCached({ from, to }).catch(() => null);
+    await fetchFerriesCached({ from: to, to: from }).catch(() => null);
   }
 
   console.log("cron job executed");

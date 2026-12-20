@@ -193,6 +193,11 @@ export function garminToday(): string {
   return todayInTimeZone(GARMIN_TIME_ZONE);
 }
 
+function defaultOldestDate(): string {
+  const date = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  return todayInTimeZone(GARMIN_TIME_ZONE, date);
+}
+
 export type GarminActivitySearch = {
   startDate?: string;
   endDate?: string;
@@ -202,23 +207,20 @@ export type GarminActivitySearch = {
 export async function searchActivities(
   options: GarminActivitySearch = {},
 ): Promise<unknown> {
-  const { startDate, endDate, limit = 20 } = options;
-  if (startDate !== undefined) {
-    assertValidDate(startDate, "startDate");
-  }
+  const { startDate = defaultOldestDate(), endDate, limit = 20 } = options;
+  assertValidDate(startDate, "startDate");
   if (endDate !== undefined) {
     assertValidDate(endDate, "endDate");
-  }
-  if (startDate !== undefined && endDate !== undefined) {
     assertValidRange(startDate, endDate);
   }
   if (!Number.isInteger(limit) || limit <= 0) {
     throw new Error(`Invalid limit "${limit}": expected a positive integer`);
   }
-  const query = new URLSearchParams({ start: "0", limit: String(limit) });
-  if (startDate !== undefined) {
-    query.set("startDate", startDate);
-  }
+  const query = new URLSearchParams({
+    start: "0",
+    limit: String(limit),
+    startDate,
+  });
   if (endDate !== undefined) {
     query.set("endDate", endDate);
   }
@@ -238,8 +240,8 @@ export async function getActivity(activityId: string): Promise<unknown> {
 }
 
 export async function getDailySummaries(
-  startDate: string,
-  endDate: string,
+  startDate: string = defaultOldestDate(),
+  endDate: string = garminToday(),
 ): Promise<unknown> {
   assertValidDate(startDate, "startDate");
   assertValidDate(endDate, "endDate");
@@ -250,7 +252,9 @@ export async function getDailySummaries(
   );
 }
 
-export async function getDailySleep(date: string): Promise<unknown> {
+export async function getDailySleep(
+  date: string = garminToday(),
+): Promise<unknown> {
   assertValidDate(date);
   return await garminFetch(
     "/sleep-service/sleep/dailySleep",
@@ -259,8 +263,8 @@ export async function getDailySleep(date: string): Promise<unknown> {
 }
 
 export async function getHrvSummaries(
-  startDate: string,
-  endDate: string,
+  startDate: string = defaultOldestDate(),
+  endDate: string = garminToday(),
 ): Promise<unknown> {
   assertValidDate(startDate, "startDate");
   assertValidDate(endDate, "endDate");

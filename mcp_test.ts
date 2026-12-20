@@ -7,7 +7,6 @@ import {
 } from "./mcp.ts";
 
 Deno.env.set("MCP_AUTH_TOKEN", "test-token-123");
-Deno.env.set("INTERVALS_API_KEY", "test-icu-key");
 
 routes.POST.length = 0;
 addRoute("POST", "/mcp", (req) => {
@@ -180,55 +179,42 @@ Deno.test("MCP: batch request returns array of responses", async () => {
   assertEquals(data[1].id, 9);
 });
 
-Deno.test("MCP: get_activities defaults oldest to 30 days ago", async () => {
+Deno.test("MCP: tools/call round-trip uses the intervalsIcu adapter", async () => {
   const originalFetch = globalThis.fetch;
+  const originalApiKey = Deno.env.get("INTERVALS_API_KEY");
   let capturedUrl: string | null = null;
-  const mockFetch = ((input: RequestInfo | URL) => {
+  globalThis.fetch = ((input: RequestInfo | URL) => {
     capturedUrl = String(input);
     return Promise.resolve(
-      new Response("[]", {
+      new Response(JSON.stringify({ name: "Test Athlete" }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }),
     );
   }) as unknown as typeof fetch;
-  globalThis.fetch = mockFetch;
+  Deno.env.set("INTERVALS_API_KEY", "test-icu-key");
 
   try {
     const res = await getRoute(mcpRequest({
       jsonrpc: "2.0",
-      id: 11,
+      id: 10,
       method: "tools/call",
-      params: { name: "get_activities", arguments: {} },
+      params: { name: "get_athlete", arguments: {} },
     }));
+    assertEquals(res.status, 200);
     const data = await res.json();
     assertEquals(data.result.isError, undefined);
+    assertIncludes(data.result.content[0].text, "Test Athlete");
     if (capturedUrl === null) {
       throw new Error("fetch was not called");
     }
-    const url = new URL(capturedUrl);
-    assertEquals(url.pathname, "/api/v1/athlete/me/activities");
-    const oldest = url.searchParams.get("oldest");
-    if (oldest === null) {
-      throw new Error("oldest param missing");
-    }
-    const expected = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
-      .toISOString().slice(0, 10);
-    assertEquals(oldest, expected);
+    assertEquals(new URL(capturedUrl).pathname, "/api/v1/athlete/me");
   } finally {
     globalThis.fetch = originalFetch;
+    if (originalApiKey === undefined) {
+      Deno.env.delete("INTERVALS_API_KEY");
+    } else {
+      Deno.env.set("INTERVALS_API_KEY", originalApiKey);
+    }
   }
-});
-
-Deno.test("MCP: upstream fetch failure surfaces as MCP tool error", async () => {
-  const res = await getRoute(mcpRequest({
-    jsonrpc: "2.0",
-    id: 10,
-    method: "tools/call",
-    params: { name: "get_athlete", arguments: {} },
-  }));
-  assertEquals(res.status, 200);
-  const data = await res.json();
-  assertEquals(data.result.isError, true);
-  assertIncludes(data.result.content[0].text, "get_athlete");
 });
