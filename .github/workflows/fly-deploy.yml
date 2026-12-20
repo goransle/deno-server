@@ -13,7 +13,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  docker-validation:
+    uses: ./.github/workflows/docker-build.yml
+
   deploy:
+    needs: docker-validation
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
